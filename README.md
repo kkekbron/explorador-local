@@ -1,3 +1,5 @@
+**Español** | [English](README.en.md)
+
 # Explorador local
 
 Explorador de archivos para Windows 11, con aspecto parecido al de Windows. Funciona en tu equipo: el código no hace conexiones a internet propias ni envía datos. No necesita instalación.
