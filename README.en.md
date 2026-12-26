@@ -22,6 +22,12 @@ The program's interface is in Spanish only.
 
 ![Search](capturas/busqueda.png)
 
+## Download
+
+Get the ZIP from [the latest release](https://github.com/kkekbron/explorador-local/releases/latest), extract the whole folder and open `Explorador local.exe`. Requires 64-bit Windows 11.
+
+**The program is not signed:** Windows may show an "unknown publisher" warning. If you prefer, build it yourself from source.
+
 ## Build
 
 Requires 64-bit Windows 11. It uses the compiler included with Windows, so there is nothing to install. From the project folder:

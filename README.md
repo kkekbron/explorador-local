@@ -20,6 +20,12 @@ Explorador de archivos para Windows 11, con aspecto parecido al de Windows. Func
 
 ![Búsqueda](capturas/busqueda.png)
 
+## Descargar
+
+Baja el ZIP desde [la última versión](https://github.com/kkekbron/explorador-local/releases/latest), extrae toda la carpeta y abre `Explorador local.exe`. Necesita Windows 11 de 64 bits.
+
+**El programa no está firmado:** Windows puede mostrar un aviso de "editor desconocido". Si prefieres, compílalo tú desde el código.
+
 ## Compilar
 
 Necesita Windows 11 de 64 bits. Usa el compilador que trae Windows, así que no hay que instalar nada. Desde la carpeta del proyecto:
