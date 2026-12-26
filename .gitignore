@@ -1,0 +1,8 @@
+# Resultado de compilar
+*.exe
+*.pdb
+
+# Datos que el programa guarda en uso: contienen nombres y rutas de tus archivos
+Registros/
+Indice/
+Fijados.txt
