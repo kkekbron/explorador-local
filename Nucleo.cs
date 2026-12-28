@@ -1,4 +1,4 @@
-// Explorador local - listar, buscar, copiar y ordenar. Sin red, sin borrar y sin sobrescribir.
+// Explorador local - listar, buscar, copiar y ordenar. Sin red, sin borrar y sin sobrescribir (reemplazar, solo si se pide, esta en Reemplazar.cs).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,7 +18,7 @@ namespace ExploradorLocal
 
     public class ResultadoCopia
     {
-        public int Correctos; public bool Cancelado, ErrorRobocopy; public string Registro;
+        public int Correctos, Reemplazados, Omitidos; public TimeSpan Pausa; public bool Cancelado, Anulado, ErrorRobocopy; public string Registro;
         public List<string> Pendientes = new List<string>();   // faltan en el destino o son distintos del original
     }
 
@@ -81,7 +81,7 @@ namespace ExploradorLocal
         [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
 
         // Enlaces simbolicos y uniones. Las carpetas de OneDrive tambien son "reparse point", pero no son enlaces.
-        static bool EsEnlace(FileSystemInfo i)
+        public static bool EsEnlace(FileSystemInfo i)
         {
             if ((i.Attributes & FileAttributes.ReparsePoint) == 0) return false;
             FindData d; IntPtr h = FindFirstFileW(i.FullName, out d);
@@ -90,11 +90,43 @@ namespace ExploradorLocal
             return d.Etiqueta == 0xA0000003 || d.Etiqueta == 0xA000000C;
         }
 
-        // ---------- Copiar (robocopy de Windows) ----------
+        // ---------- Copiar (motor-copia.exe; si falta o falla, robocopy de Windows) ----------
         static string Q(string p) { return "\"" + (p.EndsWith("\\") ? p + "\\" : p) + "\""; }
         static string Norm(string p) { return Path.GetFullPath(p).TrimEnd('\\') + "\\"; }
 
-        public static ResultadoCopia Copiar(IList<string> origenes, string destino, string carpetaRegistros, CancellationToken ct)
+        // Verdadero si el motor termino el trabajo. Si es falso, robocopy completa lo que falte: ninguno de los dos sobrescribe.
+        static bool ConMotor(IList<string> origenes, string destino, ResultadoCopia res, CancellationToken ct)
+        {
+            string exe = Path.Combine(Path.GetDirectoryName(typeof(Nucleo).Assembly.Location), "motor-copia.exe"), por;
+            if (!File.Exists(exe)) return false;
+            try
+            {
+                var psi = new ProcessStartInfo(exe, "16 " + Q(destino)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+                using (var p = Process.Start(psi))
+                {
+                    var salida = p.StandardOutput.ReadToEndAsync(); var error = p.StandardError.ReadToEndAsync();
+                    var entrada = p.StandardInput.BaseStream;
+                    byte[] lista = new UTF8Encoding(false).GetBytes(string.Join("\n", origenes) + "\n\n");
+                    try { entrada.Write(lista, 0, lista.Length); entrada.Flush(); } catch (IOException) { }   // si ya termino, lo dice su codigo
+                    using (ct.Register(() => { try { entrada.Close(); } catch (IOException) { } }))            // cerrar la entrada lo cancela
+                        p.WaitForExit();
+                    string[] lineas = salida.Result.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); int iguales;
+                    if ((p.ExitCode == 0 || p.ExitCode == 1 || p.ExitCode == 4) && lineas.Length > 0 && lineas[0].StartsWith("I ") && int.TryParse(lineas[0].Substring(2), out iguales))
+                    {
+                        res.Correctos = iguales; res.Cancelado = p.ExitCode == 4;
+                        res.Pendientes.AddRange(lineas.Skip(1).Select(l => l.Substring(2)));
+                        File.AppendAllText(res.Registro, "Copiado con motor-copia. Iguales al original: " + iguales + (res.Cancelado ? ". Cancelado." : "") + "\r\n", Encoding.Unicode);
+                        return true;
+                    }
+                    por = "codigo " + p.ExitCode + " " + error.Result.Trim() + "\r\n" + string.Join("\r\n", lineas.Skip(1).Take(50));
+                }
+            }
+            catch (System.ComponentModel.Win32Exception e) { por = e.Message; }   // por ejemplo, bloqueado por el antivirus
+            File.AppendAllText(res.Registro, "motor-copia no pudo con todo; sigue robocopy: " + por + "\r\n", Encoding.Unicode);
+            return false;
+        }
+
+        public static void Validar(IList<string> origenes, string destino)
         {
             if (!Directory.Exists(destino)) throw new DirectoryNotFoundException("No existe el destino: " + destino);
             foreach (string o in origenes)
@@ -104,8 +136,15 @@ namespace ExploradorLocal
                 if (Directory.Exists(o) && Norm(destino).StartsWith(Norm(o), StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("No se puede copiar una carpeta dentro de sí misma: " + o);
             }
+        }
+
+        public static ResultadoCopia Copiar(IList<string> origenes, string destino, string carpetaRegistros, CancellationToken ct)
+        {
+            Validar(origenes, destino);
             Directory.CreateDirectory(carpetaRegistros);
             var res = new ResultadoCopia { Registro = Path.Combine(carpetaRegistros, "copia " + DateTime.Now.ToString("yyyy-MM-dd HHmmss-fff") + ".log") };
+
+            if (ConMotor(origenes, destino, res, ct)) { AnotarPendientes(res); return res; }
 
             // /XC /XN /XO: si el archivo ya existe en el destino, no se toca. /XJ: no seguir enlaces.
             string op = " /MT:16 /R:1 /W:1 /XC /XN /XO /XJ /NP /NFL /NDL /NJH /UNILOG+:" + Q(res.Registro);
@@ -135,9 +174,14 @@ namespace ExploradorLocal
             }
             res.Cancelado = ct.IsCancellationRequested;
             foreach (string o in origenes) Comprobar(o, Path.Combine(destino, Path.GetFileName(o)), res);
+            AnotarPendientes(res);
+            return res;
+        }
+
+        static void AnotarPendientes(ResultadoCopia res)
+        {
             if (res.Pendientes.Count > 0)
                 File.AppendAllText(res.Registro, "\r\nNO QUEDARON IGUALES AL ORIGINAL (faltan, o ya existía otro distinto):\r\n" + string.Join("\r\n", res.Pendientes) + "\r\n", Encoding.Unicode);
-            return res;
         }
 
         // Compara tamano y fecha de cada archivo con su copia.

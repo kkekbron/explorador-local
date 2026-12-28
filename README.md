@@ -9,7 +9,8 @@ Explorador de archivos para Windows 11, con aspecto parecido al de Windows. Func
 ## Qué hace
 
 - **Pestañas y doble panel.**
-- **Copia rápida de muchos archivos chicos.** Usa `robocopy` con 16 hilos y al final compara tamaño y fecha.
+- **Copia rápida de muchos archivos chicos.** Usa un motor propio en Rust con 16 hilos y al final compara tamaño y fecha. Si el motor falta o falla, termina la copia con `robocopy`.
+- **Pregunta antes de reemplazar.** Si un archivo ya existe, muestra la fecha y el tamaño de los dos y permite reemplazar, conservar ambos u omitir, uno por uno o todos.
 - **Búsqueda con índice** en la carpeta y sus subcarpetas.
 - **Vista previa con Espacio** de imágenes, PDF, texto, video y comprimidos.
 - **Comprimidos como carpetas:** ver y extraer zip, rar, 7z y tar.
@@ -36,6 +37,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Compilar.ps1
 
 Crea `Explorador local.exe`. Mantén a su lado `Explorador local.exe.config`, que habilita las rutas largas.
 
+El motor de copia es opcional: sin él, el programa usa `robocopy`. Para compilarlo necesitas [Rust](https://www.rust-lang.org/tools/install):
+
+```powershell
+cargo build --release --manifest-path motor/Cargo.toml
+Copy-Item motor/target/release/motor-copia.exe .
+```
+
 ## Atajos
 
 | Tecla | Acción |
@@ -51,14 +59,14 @@ Crea `Explorador local.exe`. Mantén a su lado `Explorador local.exe.config`, qu
 
 ## Velocidad de copia
 
-10.000 archivos de 4 KB en 100 carpetas, dentro del mismo disco. Dos rondas en un solo equipo, con antivirus activo:
+10.000 archivos de 4 KB en 100 carpetas, dentro del mismo disco, en un solo equipo y con antivirus activo:
 
-| Disco | Explorador local | Función de copia de Windows |
-|---|---|---|
-| SSD NVMe | 5,7 y 6,1 s | 59,9 y 71,7 s |
-| Disco mecánico | 5,0 y 4,6 s | 33,4 y 34,7 s |
+| Disco | Motor propio | `robocopy` (respaldo) | Función de copia de Windows |
+|---|---|---|---|
+| SSD NVMe | 1,9 s | 7,3 s | 60 a 72 s |
+| Disco mecánico | 2,2 s | 4,9 s | 33 a 35 s |
 
-Se comparó con `SHFileOperation` sin ventana, no con la ventana del Explorador. En otra prueba por red, con un archivo de 500 MB, no hubo diferencia.
+Las dos primeras columnas son la mediana de tres rondas e incluyen la comprobación final. La de Windows viene de otra sesión, con dos rondas, y usa `SHFileOperation` sin ventana, no el Explorador. La primera copia suele demorar más. Con archivos grandes la diferencia es mucho menor.
 
 ## Límites
 
@@ -66,6 +74,8 @@ Se comparó con `SHFileOperation` sin ventana, no con la ventana del Explorador.
 - No abre RAR divididos en partes (`.part1.rar`) ni comprimidos con contraseña.
 - La vista previa de PDF muestra hasta 15 páginas.
 - Los archivos que están solo en la nube muestran miniatura y no se descargan para la vista previa.
+- Reemplazar un archivo no se puede deshacer: el anterior no va a la papelera. El cambio se hace recién cuando la copia nueva está completa.
+- Al cortar y pegar, mueve los archivos la función de Windows, con sus propios avisos.
 - Mover o renombrar archivos DWG, RVT o DGN puede romper sus referencias externas.
 - Se ha probado principalmente en un solo equipo. Haz un respaldo antes de usarlo con archivos importantes.
 

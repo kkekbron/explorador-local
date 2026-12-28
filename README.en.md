@@ -11,7 +11,8 @@ The program's interface is in Spanish only.
 ## Features
 
 - **Tabs and dual pane.**
-- **Fast copying of many small files.** Uses `robocopy` with 16 threads, then compares size and date.
+- **Fast copying of many small files.** Uses its own Rust engine with 16 threads, then compares size and date. If the engine is missing or fails, `robocopy` finishes the copy.
+- **Asks before replacing.** If a file already exists, it shows the date and size of both and lets you replace, keep both or skip, one by one or all at once.
 - **Indexed search** in the current folder and its subfolders.
 - **Preview with the Space key** for images, PDF, text, video and archives.
 - **Archives as folders:** browse and extract zip, rar, 7z and tar.
@@ -38,6 +39,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Compilar.ps1
 
 This creates `Explorador local.exe`. Keep `Explorador local.exe.config` next to it; that file enables long paths.
 
+The copy engine is optional: without it, the program uses `robocopy`. To build it you need [Rust](https://www.rust-lang.org/tools/install):
+
+```powershell
+cargo build --release --manifest-path motor/Cargo.toml
+Copy-Item motor/target/release/motor-copia.exe .
+```
+
 ## Shortcuts
 
 | Key | Action |
@@ -53,14 +61,14 @@ This creates `Explorador local.exe`. Keep `Explorador local.exe.config` next to 
 
 ## Copy speed
 
-10,000 files of 4 KB in 100 folders, copied within the same disk. Two rounds on a single computer, with antivirus running:
+10,000 files of 4 KB in 100 folders, copied within the same disk, on a single computer with antivirus running:
 
-| Disk | Explorador local | Windows copy function |
-|---|---|---|
-| NVMe SSD | 5.7 and 6.1 s | 59.9 and 71.7 s |
-| Hard disk | 5.0 and 4.6 s | 33.4 and 34.7 s |
+| Disk | Own engine | `robocopy` (fallback) | Windows copy function |
+|---|---|---|---|
+| NVMe SSD | 1.9 s | 7.3 s | 60 to 72 s |
+| Hard disk | 2.2 s | 4.9 s | 33 to 35 s |
 
-The comparison is against `SHFileOperation` with no window, not the File Explorer window. In a separate network test with a single 500 MB file, there was no difference.
+The first two columns are the median of three rounds and include the final check. The Windows column comes from another session with two rounds, and uses `SHFileOperation` with no window, not File Explorer. The first copy usually takes longer. With large files the difference is much smaller.
 
 ## Limitations
 
@@ -68,6 +76,8 @@ The comparison is against `SHFileOperation` with no window, not the File Explore
 - It does not open multi-part RAR files (`.part1.rar`) or password-protected archives.
 - PDF preview shows up to 15 pages.
 - Files stored only in the cloud show a thumbnail and are not downloaded for the preview.
+- Replacing a file cannot be undone: the old one does not go to the Recycle Bin. The swap happens only once the new copy is complete.
+- Cut and paste is done by the Windows move function, with its own prompts.
 - Moving or renaming DWG, RVT or DGN files can break their external references.
 - It has been tested mainly on one computer. Make a backup before using it with important files.
 

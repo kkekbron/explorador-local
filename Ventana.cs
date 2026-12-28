@@ -328,7 +328,7 @@ namespace ExploradorLocal
             Sacar(e, x => { if (previa == p && p.Actual == e) p.Ver(Nucleo.De(x)); }, m => { if (previa == p && p.Actual == e) p.Nota("No se pudo mostrar. " + m); });
         }
 
-        void Copiar(string[] de, string d) { Tarea("Copiando " + de.Length + " elemento(s) a " + d + " ...", ct => Nucleo.Copiar(de, d, Registros, ct), " archivos copiados y comprobados", "Copia cancelada. ", " NO quedaron iguales al original: faltan, están incompletos o ya había otro distinto (no se sobrescribe):", "No se copió. "); }
+        void Copiar(string[] de, string d) { Tarea("Copiando " + de.Length + " elemento(s) a " + d + " ...", ct => Reemplazo.Copiar(de, d, Registros, ct, rep => (bool)W.Dispatcher.Invoke(new Func<bool>(() => { var x = new DialogoRepetidos(W, rep, d); x.W.ShowDialog(); return x.Seguir; }))), " archivos copiados y comprobados", "Copia cancelada. ", " NO quedaron iguales al original: faltan, están incompletos o no se pudieron reemplazar:", "No se copió. "); }
         void Tarea(string texto, Func<CancellationToken, ResultadoCopia> hacer, string hecho, string cancelada, string faltan, string nada)
         {
             if (copia != null) { Dialogo("Ya hay una copia o extracción en curso.", "Aceptar"); return; }
@@ -337,7 +337,7 @@ namespace ExploradorLocal
             {
                 copia = null; N<Button>("Cancelar").Visibility = N<ProgressBar>("Avance").Visibility = Visibility.Collapsed; principal.Recargar(); if (segunda != null) segunda.Recargar();
                 if (r.IsFaulted) { Dialogo(nada + r.Exception.GetBaseException().Message, "Aceptar"); return; }
-                var x = r.Result; string m = x.Correctos.ToString("N0") + hecho + " en " + reloj.Elapsed.TotalSeconds.ToString("N1") + " s"; N<TextBlock>("Estado").Text = m;
+                var x = r.Result; if (x.Anulado) { N<TextBlock>("Estado").Text = "No se copió nada"; return; } string extra = string.Join(", ", new[] { x.Reemplazados > 0 ? x.Reemplazados.ToString("N0") + (x.Reemplazados == 1 ? " reemplazado" : " reemplazados") : null, x.Omitidos > 0 ? x.Omitidos.ToString("N0") + (x.Omitidos == 1 ? " omitido" : " omitidos") : null }.Where(t => t != null)); string m = x.Correctos.ToString("N0") + hecho + (extra == "" ? "" : " (" + extra + ")") + " en " + (reloj.Elapsed - x.Pausa).TotalSeconds.ToString("N1") + " s"; N<TextBlock>("Estado").Text = m;
                 if (!x.Cancelado && x.Pendientes.Count == 0 && !x.ErrorRobocopy) { principal.Mensaje = ""; return; }
                 if (Dialogo((x.Cancelado ? cancelada : "") + m + "." + (x.Pendientes.Count > 0 ? "\n\n" + x.Pendientes.Count.ToString("N0") + faltan + "\n\n" + string.Join("\n", x.Pendientes.Take(6).Select(Path.GetFileName)) + (x.Pendientes.Count > 6 ? "\n..." : "") : x.ErrorRobocopy ? "\n\nLa copia informó errores." : ""), x.Registro == null ? new[] { "Aceptar" } : new[] { "Aceptar", "Ver lista completa" }) == 1) Process.Start("notepad.exe", "\"" + x.Registro + "\"");
             }, TaskScheduler.FromCurrentSynchronizationContext());
