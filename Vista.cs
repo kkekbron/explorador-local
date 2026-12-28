@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Runtime.InteropServices;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -137,7 +138,7 @@ namespace ExploradorLocal
             Lv.DragOver += (s, e) => { e.Effects = Escribible && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             Lv.Drop += (s, e) =>
             {
-                var a = e.Data.GetData(DataFormats.FileDrop) as string[]; if (a == null || a.Length == 0 || !Escribible) return;
+                string[] a = null; try { a = Win.Archivos(e.Data); } catch (ExternalException) { } if (a == null || a.Length == 0 || !Escribible) return;
                 var f = FilaEn(e.OriginalSource); string d = f != null && f.E.EsCarpeta && !a.Contains(f.E.Ruta) ? f.E.Ruta : Carpeta;
                 if (!string.Equals(Path.GetDirectoryName(a[0]).TrimEnd('\\'), d.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && Soltar != null) Soltar(a, d);
             };

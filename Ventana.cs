@@ -267,7 +267,7 @@ namespace ExploradorLocal
         void PegarDe(IDataObject o, Action alMover)
         {
             string d = activa.Carpeta; if (!activa.Escribible) return; string[] a = null; bool mover = false;
-            Porta(() => { a = o.GetData(DataFormats.FileDrop) as string[]; var s = o.GetData("Preferred DropEffect") as MemoryStream; mover = s != null && s.Length > 0 && (s.ToArray()[0] & 2) != 0; });
+            Porta(() => { a = Win.Archivos(o); var s = o.GetData("Preferred DropEffect") as MemoryStream; mover = s != null && s.Length > 0 && (s.ToArray()[0] & 2) != 0; });
             if (a == null || a.Length == 0) return; bool misma = string.Equals((Path.GetDirectoryName(a[0]) ?? "").TrimEnd('\\'), d.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
             if (mover) { if (!misma) Windows(Win.MOVER, a, d, alMover); } else if (misma) Windows(Win.COPIAR, a, d, null); else Copiar(a, d);
         }

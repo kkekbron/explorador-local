@@ -4,6 +4,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using ComTypes = System.Runtime.InteropServices.ComTypes;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
@@ -111,6 +113,24 @@ namespace ExploradorLocal
             t.SetApartmentState(ApartmentState.STA); t.Start();
         }
         static void Encolar(Action a) { cola.Add(a); }
+
+        // ---- Archivos del portapapeles o arrastrados. La lectura de WPF corta las rutas en 259 letras; esta pide el largo de cada una. ----
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern uint DragQueryFileW(IntPtr h, uint i, StringBuilder b, uint n);
+        [DllImport("ole32.dll")] static extern void ReleaseStgMedium(ref ComTypes.STGMEDIUM m);
+
+        public static string[] Archivos(IDataObject o)
+        {
+            var c = o as ComTypes.IDataObject; if (c == null || !o.GetDataPresent(DataFormats.FileDrop)) return null;
+            var f = new ComTypes.FORMATETC { cfFormat = 15, dwAspect = ComTypes.DVASPECT.DVASPECT_CONTENT, lindex = -1, tymed = ComTypes.TYMED.TYMED_HGLOBAL }; ComTypes.STGMEDIUM m;   // 15: CF_HDROP
+            c.GetData(ref f, out m);
+            try
+            {
+                var r = new string[DragQueryFileW(m.unionmember, uint.MaxValue, null, 0)];
+                for (uint i = 0; i < r.Length; i++) { uint n = DragQueryFileW(m.unionmember, i, null, 0); var b = new StringBuilder((int)n + 1); DragQueryFileW(m.unionmember, i, b, n + 1); r[i] = b.ToString(); }
+                return r;
+            }
+            finally { ReleaseStgMedium(ref m); }
+        }
 
         // ---- Mover, duplicar, renombrar y enviar a la papelera: lo hace Windows, con sus propios avisos ----
         [StructLayout(LayoutKind.Sequential)] struct OP { public IntPtr h; public uint f; public IntPtr de, a; public ushort op; public int abortado; public IntPtr m, t; }

@@ -76,6 +76,7 @@ The first two columns are the median of three rounds and include the final check
 - It does not open multi-part RAR files (`.part1.rar`) or password-protected archives.
 - PDF preview shows up to 15 pages.
 - Files stored only in the cloud show a thumbnail and are not downloaded for the preview.
+- Windows cannot send files with paths of 260 characters or more to the Recycle Bin: it asks before deleting them permanently.
 - Replacing a file cannot be undone: the old one does not go to the Recycle Bin. The swap happens only once the new copy is complete.
 - Cut and paste is done by the Windows move function, with its own prompts.
 - Moving or renaming DWG, RVT or DGN files can break their external references.

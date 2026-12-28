@@ -74,6 +74,7 @@ Las dos primeras columnas son la mediana de tres rondas e incluyen la comprobaci
 - No abre RAR divididos en partes (`.part1.rar`) ni comprimidos con contraseña.
 - La vista previa de PDF muestra hasta 15 páginas.
 - Los archivos que están solo en la nube muestran miniatura y no se descargan para la vista previa.
+- Windows no puede mandar a la papelera archivos con rutas de 260 letras o más: pregunta antes de borrarlos de forma permanente.
 - Reemplazar un archivo no se puede deshacer: el anterior no va a la papelera. El cambio se hace recién cuando la copia nueva está completa.
 - Al cortar y pegar, mueve los archivos la función de Windows, con sus propios avisos.
 - Mover o renombrar archivos DWG, RVT o DGN puede romper sus referencias externas.
